@@ -1,6 +1,5 @@
 -- ============================================================
 -- NAVIKA Database Schema (Supabase PostgreSQL + RLS + RPC)
--- Acuan: PRD-BACKEND-NAVIKA.md §4.2, §4.3, §4.5
 -- ============================================================
 
 -- Ekstensi UUID

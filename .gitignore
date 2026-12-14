@@ -7,5 +7,3 @@ out/
 .vscode/
 .md/
 /*.png
-.agents/skills/*
-!.agents/skills/antislop*

@@ -1,10 +1,10 @@
 /* ============================================================
    NAVIKA - Global Design Tokens & Base Styles
-   Acuan: PRD-NAVIKA.md §2.6 (Font: Poppins) & WCAG AA Colors
+   Acuan: Font Poppins & warna WCAG AA
    ============================================================ */
 
 :root {
-  /* Tipografi Utama (PRD §2.6) */
+  /* Tipografi Utama */
   --font: "Poppins", "Segoe UI", system-ui, -apple-system, sans-serif;
 
   /* Token Warna Utama NAVIKA (WCAG AA compliant) */

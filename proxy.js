@@ -74,6 +74,6 @@ export const config = {
     /*
      * Cocokkan semua rute kecuali file statis Next.js, gambar, dan aset lokal
      */
-    "/((?!_next/static|_next/image|favicon.ico|asset/|contoh desain/|export/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|asset/).*)",
   ],
 };

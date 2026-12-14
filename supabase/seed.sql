@@ -1,7 +1,6 @@
 -- ============================================================
 -- NAVIKA Initial Seed Data
 -- 7 Kategori Awal & 46 Peluang Terverifikasi
--- Sesuai PRD-BACKEND-NAVIKA.md §4.2 & §4.4
 -- ============================================================
 
 -- 1. SEED 7 KATEGORI AWAL

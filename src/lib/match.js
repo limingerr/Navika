@@ -1,6 +1,6 @@
 /**
  * NAVIKA - Match Engine Deterministik
- * Mengacu pada PRD-NAVIKA.md §2.4 US-05 & schema.sql public.match_opportunity.
+ * Mengacu pada schema.sql public.match_opportunity.
  * Evaluasi murni berbasis aturan tanpa AI / machine learning.
  */
 

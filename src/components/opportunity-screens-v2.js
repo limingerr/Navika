@@ -438,7 +438,7 @@ export function DetailScreen({ id }) {
                         </div>
                     </header>
 
-                    {/* Evaluasi Kecocokan (Match Engine) - PRD US-04 & US-05 */}
+                    {/* Evaluasi Kecocokan (Match Engine) */}
                     <MatchCard opportunity={item} profile={profile} locale={locale} />
 
                     <section className="detail-body">

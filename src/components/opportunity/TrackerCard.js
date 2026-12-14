@@ -55,7 +55,7 @@ export function TrackerCard({
         {opportunity.organization}
       </p>
 
-      {/* Tracker Status Selector (PRD US-06 & US-07) */}
+      {/* Tracker Status Selector */}
       <div className="tracker-footer">
         <label htmlFor={`tracker-${opportunity.id}`} className="tracker-label">
           {tr("Status Pendaftaran", "Application Status")}

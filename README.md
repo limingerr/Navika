@@ -10,8 +10,6 @@ Dikembangkan menggunakan **Next.js 16 App Router**, **React 19**, **JavaScript E
 
 * **Repositori GitHub**: [https://github.com/limingerr/Navika](https://github.com/limingerr/Navika)
 * **Desain Prototipe Figma (Kelompok 8)**: [https://www.figma.com/design/SD9ZLtfASaAoMpCW1r2k0I/Kelompok-8Navika](https://www.figma.com/design/SD9ZLtfASaAoMpCW1r2k0I/Kelompok-8Navika)
-* **Product Requirements Document (PRD)**: [PRD-NAVIKA.md](PRD-NAVIKA.md)
-* **Dokumen PRD (Format PDF)**: [PRD-NAVIKA.pdf](PRD-NAVIKA.pdf)
 
 ---
 
@@ -117,7 +115,7 @@ Dikembangkan menggunakan **Next.js 16 App Router**, **React 19**, **JavaScript E
 
 ## 📁 Struktur Direktori Proyek
 
-Prototipe HTML lama sudah dihapus. PRD tetap menyimpan konteks rancangan awal.
+Prototipe HTML lama dan bahan referensi desain sudah dihapus.
 
 ```text
 Navika/
@@ -132,7 +130,6 @@ Navika/
   style/               # CSS aplikasi
   supabase/            # Skema, seed, dan migrasi database
   public/asset/        # Gambar dan ikon yang dipakai aplikasi
-  export/              # PNG acuan desain dalam PRD
   package.json
 ```
 

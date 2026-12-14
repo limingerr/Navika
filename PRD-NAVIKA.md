@@ -29,11 +29,11 @@ Pendaftaran program sesungguhnya tetap dilakukan pada situs resmi penyelenggara;
 - **Stack Teknologi**: Next.js 16 + React 19 + Node.js runtime + Supabase PostgreSQL & Auth + Scoped Plain CSS. TypeScript dan Tailwind CSS secara eksplisit tidak digunakan untuk menjaga konsistensi kode dan kesesuaian aturan arsitektur.
 - **7 Kategori Aktif**: Beasiswa, Magang, Bootcamp, Studi Independen, Workshop, Seminar / Webinar, dan Kompetisi.
 - **Peran Pengguna**: Terbagi menjadi `mahasiswa` (pencari peluang) dan `pengelola` (admin katalog dan pengelola platform). Seluruh kata sandi (user & admin) disimpan dalam bentuk terenkripsi satu arah menggunakan cryptographic salt dan bcrypt hash di PostgreSQL (Supabase Auth). Akses admin murni diverifikasi melalui relasi role di tabel database `user_roles` (`role = 'pengelola'`), tanpa token rahasia atau kata sandi hardcoded di dalam source code.
-- **Katalog Terstruktur**: 46 entri peluang statis di `script/opportunities.js` telah dipetakan ke skema database `supabase/schema.sql` dan data awal `supabase/seed.sql`.
+- **Katalog Terstruktur**: 46 entri peluang statis di `src/data/opportunities.js` telah dipetakan ke skema database `supabase/schema.sql` dan data awal `supabase/seed.sql`.
 - **Integrasi Pihak Ketiga**:
   - Email transaksional: Nodemailer (SMTP Gmail) dengan fallback Resend API.
   - Push notification: OneSignal REST API (`/api/notify`).
-  - Web scraping: Modul pengambil data di `script/scrapers/` (contoh: Indbeasiswa).
+  - Web scraping: Modul pengambil data di `src/services/scrapers/` (contoh: Indbeasiswa).
   - Analitik: Microsoft Clarity Tracker dan Google Analytics 4 (GA4).
 
 ### 1.4 Success Criteria
@@ -73,7 +73,7 @@ Pendaftaran program sesungguhnya tetap dilakukan pada situs resmi penyelenggara;
 | **Kalender Agenda** | Strip tanggal mingguan, kalender bulanan, visualisasi deadline per tanggal | P0 | ✅ Selesai (Halaman `/kalender`, RPC `calendar_agenda`) |
 | **Admin Panel** | Ringkasan statistik, manajemen peluang (CRUD), arsip peluang, data mahasiswa, kelola peran | P0 | ✅ Selesai (Rute `/admin/*` dengan verifikasi token/role) |
 | **Pengaturan & Tema** | Tema Terang, Gelap, dan Ikut Sistem; preferensi notifikasi email & push | P1 | ✅ Selesai (Rute `/pengaturan/*`, token CSS `data-theme`) |
-| **Bilingual (i18n)** | Dukungan dwibahasa (Bahasa Indonesia & English) | P1 | ✅ Selesai (Modul `script/i18n.js` & hook `useTr()`) |
+| **Bilingual (i18n)** | Dukungan dwibahasa (Bahasa Indonesia & English) | P1 | ✅ Selesai (Modul `src/lib/i18n.js` & hook `useTr()`) |
 | **Notifikasi Web Push** | Push notification browser saat ada peluang baru terbit | P1 | ✅ Selesai (Integrasi OneSignal REST API) |
 | **Email Notifikasi** | Pengiriman email pengingat dan konfirmasi | P1 | ✅ Selesai (Nodemailer Gmail SMTP & Resend API) |
 
@@ -198,7 +198,7 @@ flowchart TD
         API_Opp["/api/opportunities"]
         API_BM["/api/bookmarks"]
         API_Notify["/api/notify/new-opportunity"]
-        Scraper[script/scrapers/indbeasiswa-cli.js]
+        Scraper[scripts/indbeasiswa-cli.js]
     end
 
     subgraph Layanan Eksternal & BaaS
@@ -249,4 +249,4 @@ flowchart TD
 - **R1 - PRD Backend**: `.md/prd-backend.md` (Spesifikasi teknis API, RPC, dan skema database).
 - **R2 - Skema DDL Database**: `supabase/schema.sql` (Struktur tabel, RLS policy, dan fungsi RPC PostgreSQL).
 - **R3 - Dataset Seed Awal**: `supabase/seed.sql` (Dataset 7 kategori dan peluang terstruktur).
-- **R4 - Kode Sumber Aplikasi**: Direktori `app/` (Halaman & Route Handlers), `script/` (Modul logika & state), dan `style/` (CSS Scoped).
+- **R4 - Kode Sumber Aplikasi**: Direktori `app/` (Halaman & Route Handlers), `src/` (Modul logika & state), dan `style/` (CSS Scoped).

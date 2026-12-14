@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-import { getSupabaseAdmin } from "@/lib/supabase/admin";
+import { createClient } from "@/src/lib/supabase/server";
+import { getSupabaseAdmin } from "@/src/lib/supabase/admin";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -115,11 +115,12 @@ export async function POST(request) {
 
     if (isSaved) {
       // Hapus bookmark
-      await admin
+      const { error: deleteError } = await admin
         .from("saved_opportunities")
         .delete()
         .eq("user_id", user.id)
         .eq("opportunity_id", opp.id);
+      if (deleteError) throw deleteError;
 
       return NextResponse.json({
         success: true,
@@ -129,7 +130,7 @@ export async function POST(request) {
       });
     } else {
       // Simpan bookmark
-      await admin.from("saved_opportunities").upsert(
+      const { error: saveError } = await admin.from("saved_opportunities").upsert(
         {
           user_id: user.id,
           opportunity_id: opp.id,
@@ -139,6 +140,7 @@ export async function POST(request) {
         },
         { onConflict: "user_id,opportunity_id" }
       );
+      if (saveError) throw saveError;
 
       return NextResponse.json({
         success: true,

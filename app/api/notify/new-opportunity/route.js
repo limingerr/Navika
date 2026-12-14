@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
-import { sendNewOpportunityEmail } from "@/script/email-service";
-import { getNotificationRecipients } from "@/lib/supabase/admin";
-import { isAuthorizedAdmin } from "@/lib/supabase/require-admin";
+import { sendNewOpportunityEmail } from "@/src/services/email-service";
+import { getNotificationRecipients } from "@/src/lib/supabase/admin";
+import { isAuthorizedAdmin } from "@/src/lib/supabase/require-admin";
+import { getStudentIds, storeNotifications } from "@/src/services/in-app-service";
+import { sendPushToUsers } from "@/src/services/push-service";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -11,42 +13,38 @@ export async function broadcastNewOpportunity({ title, organization, category, f
   const onesignalRestKey = process.env.ONESIGNAL_REST_API_KEY;
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://navika-pi.vercel.app";
   const opportunitySlug = slug || id || "";
+  const opportunityPath = opportunitySlug ? `/peluang/${encodeURIComponent(opportunitySlug)}` : "/peluang";
   const categoryName = category || "Peluang";
   const orgName = organization || "Mitra NAVIKA";
+  const studentIds = await getStudentIds();
+  if (!studentIds.length) console.warn("Siaran peluang baru: tidak ada profil mahasiswa penerima notifikasi web.");
+  let webCount = 0;
+  let webError = null;
+  try {
+    webCount = await storeNotifications({
+      userIds: studentIds, kind: "new_opportunity", title: `Peluang baru: ${title.trim()}`,
+      body: `${categoryName} dari ${orgName} sudah dibuka.`, href: opportunityPath,
+    });
+  } catch (error) {
+    webError = `Notifikasi web gagal disimpan: ${error.message}`;
+    console.warn(webError);
+  }
 
   let pushSuccess = false;
   let pushData = null;
+  let pushError = null;
 
   // 1. Kirim Web Push Notification via OneSignal
   if (onesignalAppId && onesignalRestKey) {
     try {
-      const payload = {
-        app_id: onesignalAppId,
-        included_segments: ["Total Subscriptions"],
-        headings: {
-          id: `📢 Info Terbaru: ${title.trim()}`,
-          en: `📢 New Opportunity: ${title.trim()}`,
-        },
-        contents: {
-          id: `Telah dibuka ${categoryName} dari ${orgName}. Cek info lengkap dan persyaratannya sekarang di Navika!`,
-          en: `New ${categoryName} from ${orgName} is now open. Check eligibility and requirements on Navika!`,
-        },
-        url: `${siteUrl}/peluang/${opportunitySlug}`,
-      };
-
-      const response = await fetch("https://api.onesignal.com/notifications", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Key ${onesignalRestKey}`,
-        },
-        body: JSON.stringify(payload),
-      });
-
-      pushData = await response.json();
-      pushSuccess = response.ok;
+      pushData = await sendPushToUsers({ userIds: studentIds,
+        headings: { id: `Info Terbaru: ${title.trim()}`, en: `New Opportunity: ${title.trim()}` },
+        contents: { id: `Telah dibuka ${categoryName} dari ${orgName}.`, en: `New ${categoryName} from ${orgName} is open.` },
+        url: `${siteUrl}${opportunityPath}` });
+      pushSuccess = pushData.sent;
     } catch (err) {
       console.warn("Gagal mengirim OneSignal push:", err.message);
+      pushError = "Gagal menghubungi OneSignal.";
     }
   }
 
@@ -59,10 +57,9 @@ export async function broadcastNewOpportunity({ title, organization, category, f
     Boolean(process.env.EMAIL_USER && process.env.EMAIL_PASS);
 
   if (isEmailConfigured) {
-    recipientInfo = await getNotificationRecipients();
-
-    if (recipientInfo.emails.length > 0) {
-      try {
+    try {
+      recipientInfo = await getNotificationRecipients();
+      if (recipientInfo.emails.length > 0) {
         emailResult = await sendNewOpportunityEmail({
           to: recipientInfo.emails,
           opportunity: {
@@ -74,33 +71,36 @@ export async function broadcastNewOpportunity({ title, organization, category, f
           },
           siteUrl,
         });
-      } catch (err) {
-        console.warn("Gagal mengirim notifikasi email massal:", err.message);
       }
+    } catch (err) {
+      console.warn("Gagal memilih penerima atau mengirim email notifikasi:", err.message);
+      emailResult = { success: false, error: "Gagal membaca penerima atau mengirim email." };
     }
   }
 
   return {
+    web: { stored: webCount, error: webError },
     push: {
       sent: pushSuccess,
-      data: pushData,
+      count: pushData?.count || 0,
+      recipients: pushData?.recipients || 0,
+      error: pushData?.error || pushError || (pushSuccess ? null : "OneSignal belum dikonfigurasi."),
     },
     email: {
       sent: Boolean(emailResult?.success),
       recipientsSource: recipientInfo.source,
       totalRecipients: recipientInfo.count,
-      totalSent: emailResult?.totalSent || (emailResult?.success ? 1 : 0),
-      sentRecipients: emailResult?.sentRecipients || [],
-      failedRecipients: emailResult?.failedRecipients || [],
+      totalSent: emailResult?.totalSent || 0,
+      failedCount: emailResult?.failedRecipients?.length || 0,
       provider: emailResult?.provider,
       error:
         emailResult?.error ||
         (!isEmailConfigured
           ? "EMAIL_USER & EMAIL_PASS belum disetel"
           : recipientInfo.count === 0
-          ? "Tidak ada penerima email terdaftar di database Supabase"
+          ? recipientInfo.source === "none" ? "Database penerima email belum dikonfigurasi." : "Tidak ada mahasiswa yang mengaktifkan pemberitahuan email."
           : undefined),
-      result: emailResult,
+      ids: emailResult?.ids || (emailResult?.id ? [emailResult.id] : []),
     },
   };
 }

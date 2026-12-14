@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-import { opportunities as staticOpportunities } from "@/script/opportunities";
-import { sendDeadlineReminderEmail } from "@/script/email-service";
-import { getNotificationRecipients } from "@/lib/supabase/admin";
-import { isAuthorizedAdmin } from "@/lib/supabase/require-admin";
+import { sendDeadlineReminderEmail } from "@/src/services/email-service";
+import { getNotificationRecipients, getSupabaseAdmin } from "@/src/lib/supabase/admin";
+import { isAuthorizedAdmin } from "@/src/lib/supabase/require-admin";
+import { deadlineTarget, jakartaDateAfterDays } from "@/src/lib/notification-targets";
+import { getBookmarkedStudentIds, getDeadlineRecipientIds, storeNotifications } from "@/src/services/in-app-service";
+import { sendPushToUsers } from "@/src/services/push-service";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -29,40 +30,16 @@ export async function GET(request) {
       Boolean(process.env.RESEND_API_KEY) ||
       Boolean(process.env.EMAIL_USER && process.env.EMAIL_PASS);
 
-    if (!isOneSignalConfigured && !isEmailConfigured) {
-      return NextResponse.json(
-        {
-          error: "Konfigurasi pengiriman notifikasi belum lengkap.",
-          detail:
-            "Pastikan salah satu konfigurasi telah disetel: OneSignal (NEXT_PUBLIC_ONESIGNAL_APP_ID & ONESIGNAL_REST_API_KEY) atau Email (EMAIL_USER & EMAIL_PASS).",
-        },
-        { status: 500 }
-      );
-    }
-
     // 2. Hitung target tanggal H-2 (2 hari dari sekarang)
-    const targetDate = new Date();
-    targetDate.setDate(targetDate.getDate() + 2);
-    const dateStr = targetDate.toISOString().split("T")[0];
+    const targetDates = new Map([2, 1, 0].map((days) => [jakartaDateAfterDays(new Date(), days), days]));
 
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://navika-pi.vercel.app";
     const opportunitiesToNotify = [];
 
-    // 3. Coba cari di Supabase jika sudah dikonfigurasi
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseKey =
-      process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return NextResponse.json({ success: false, error: "Database notifikasi belum dikonfigurasi." }, { status: 503 });
 
-    const isSupabaseReady =
-      supabaseUrl &&
-      supabaseKey &&
-      !supabaseUrl.includes("proyek-anda") &&
-      !supabaseUrl.includes("your-project-id");
-
-    if (isSupabaseReady) {
-      try {
-        const supabase = createClient(supabaseUrl, supabaseKey);
-        const { data: deadlines, error } = await supabase
+    const { data: deadlines, error } = await supabase
           .from("deadlines")
           .select(`
             local_date,
@@ -75,83 +52,62 @@ export async function GET(request) {
               primary_category:categories!primary_category_id (name)
             )
           `)
-          .eq("local_date", dateStr);
-
-        if (!error && Array.isArray(deadlines)) {
-          for (const item of deadlines) {
-            const opp = item.opportunity;
-            if (opp && (opp.publication_status === "terbit" || !opp.publication_status)) {
-              opportunitiesToNotify.push({
-                id: opp.slug || opp.id,
-                title: opp.title,
-                organization: opp.organization,
-                category: opp.primary_category?.name || "Peluang",
-              });
-            }
-          }
-        }
-      } catch (err) {
-        console.warn("Pencarian Supabase gagal, beralih ke katalog:", err);
-      }
-    }
-
-    // 4. Jika Supabase belum memiliki data atau offline, gunakan data katalog (item dengan demoDays === 2)
-    if (opportunitiesToNotify.length === 0 && Array.isArray(staticOpportunities)) {
-      const fallbackList = staticOpportunities.filter((item) => Number(item.demoDays) === 2);
-      for (const item of fallbackList) {
-        opportunitiesToNotify.push({
-          id: item.id,
-          title: item.title,
-          organization: item.organization,
-          category: item.category || "Peluang",
-        });
-      }
+          .in("local_date", [...targetDates.keys()]);
+    if (error || !Array.isArray(deadlines)) throw error || new Error("Deadline tidak dapat dibaca dari database.");
+    for (const item of deadlines) {
+      const opp = item.opportunity;
+      if (opp?.publication_status === "terbit") opportunitiesToNotify.push({ ...deadlineTarget(opp), daysBefore: targetDates.get(item.local_date), targetDate: item.local_date });
     }
 
     if (opportunitiesToNotify.length === 0) {
       return NextResponse.json({
         success: true,
-        message: `Tidak ada peluang dengan deadline H-2 (${dateStr}) saat ini.`,
-        date: dateStr,
+        message: "Tidak ada peluang dengan deadline H-2, H-1, atau hari H.",
+        dates: [...targetDates.keys()],
         totalSent: 0,
+        totalOpportunities: 0,
+        totalPushSent: 0,
+        totalWebStored: 0,
+        totalEmailSent: 0,
+        results: [],
       });
     }
 
     // 5. Kirim Push Notification & Email untuk tiap peluang yang deadline-nya H-2
     let sentCount = 0;
     let emailSentCount = 0;
+    let webStoredCount = 0;
     const results = [];
 
     for (const opp of opportunitiesToNotify) {
+      const stage = opp.daysBefore === 0 ? "hari H" : `H-${opp.daysBefore}`;
+      let recipientIds;
+      let webStored = 0;
+      let webError = null;
+      try {
+        recipientIds = await getDeadlineRecipientIds(opp.databaseId, supabase);
+        webStored = await storeNotifications({
+          userIds: recipientIds, kind: "deadline", title: `Deadline ${stage}: ${opp.title}`,
+          body: `Pendaftaran ${opp.title} ditutup ${opp.daysBefore === 0 ? "hari ini" : `dalam ${opp.daysBefore} hari`}.`,
+          href: `/peluang/${encodeURIComponent(opp.id)}`, admin: supabase,
+        });
+      } catch (error) {
+        webError = `Notifikasi web gagal disimpan: ${error.message}`;
+        console.warn(`${opp.id} ${stage}: ${webError}`);
+        recipientIds ||= await getBookmarkedStudentIds(opp.databaseId, supabase);
+      }
+      if (!recipientIds.length) console.warn(`Pengingat ${stage} ${opp.id}: tidak ada pemegang bookmark dengan pengingat aktif.`);
+      webStoredCount += webStored;
+      results.push({ id: opp.id, stage, webStored, webError });
       // 5a. Push Notification OneSignal (jika dikonfigurasi)
       if (isOneSignalConfigured) {
         try {
-          const payload = {
-            app_id: onesignalAppId,
-            included_segments: ["Total Subscriptions"],
-            headings: {
-              id: `⏳ Deadline H-2: ${opp.title}`,
-              en: `⏳ Deadline in 2 Days: ${opp.title}`,
-            },
-            contents: {
-              id: `Pendaftaran ${opp.category} "${opp.title}" (${opp.organization}) ditutup dalam 2 hari. Segera lengkapi berkas pendaftaranmu!`,
-              en: `Registration for ${opp.category} "${opp.title}" closes in 2 days. Complete your application now!`,
-            },
-            url: `${siteUrl}/peluang/${opp.id}`,
-          };
-
-          const response = await fetch("https://api.onesignal.com/notifications", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Key ${onesignalRestKey}`,
-            },
-            body: JSON.stringify(payload),
-          });
-
-          const data = await response.json();
-          results.push({ id: opp.id, pushStatus: response.status, pushData: data });
-          if (response.ok) sentCount++;
+          const push = await sendPushToUsers({ userIds: recipientIds,
+            headings: { id: `Deadline ${stage}: ${opp.title}`, en: `Deadline ${stage}: ${opp.title}` },
+            contents: { id: `Pendaftaran ${opp.title} ditutup ${opp.daysBefore === 0 ? "hari ini" : `dalam ${opp.daysBefore} hari`}.`, en: `Registration for ${opp.title} closes soon.` },
+            url: `${siteUrl}/peluang/${encodeURIComponent(opp.id)}` });
+          results.push({ id: opp.id, stage, pushRecipients: push.recipients, pushError: push.error });
+          sentCount += push.count;
         } catch (e) {
           results.push({ id: opp.id, pushError: e.message });
         }
@@ -163,40 +119,58 @@ export async function GET(request) {
         });
       }
 
-      // 5b. Email Notification ke user Supabase (penerima bookmark atau seluruh user terdaftar)
+      // Email hanya untuk pemegang bookmark yang mengaktifkan pemberitahuan.
       const isEmailConfigured =
         Boolean(process.env.RESEND_API_KEY) ||
         Boolean(process.env.EMAIL_USER && process.env.EMAIL_PASS);
 
       if (isEmailConfigured) {
         try {
-          const recipientInfo = await getNotificationRecipients({ opportunityId: opp.id });
+          const recipientInfo = await getNotificationRecipients({ opportunityId: opp.databaseId });
           if (recipientInfo.emails.length > 0) {
             const emailRes = await sendDeadlineReminderEmail({
               to: recipientInfo.emails,
               opportunity: opp,
-              targetDate: dateStr,
+              targetDate: opp.targetDate,
+              daysBefore: opp.daysBefore,
               siteUrl,
             });
             if (emailRes.success) {
-              emailSentCount += emailRes.totalSent || 1;
+              emailSentCount += emailRes.totalSent || 0;
             }
             results.push({
               id: opp.id,
               emailStatus: emailRes.success ? 200 : 500,
               recipientsCount: recipientInfo.count,
+              optedInCount: recipientInfo.optedInCount,
+              bookmarkCount: recipientInfo.bookmarkCount,
+              eligibleCount: recipientInfo.eligibleCount,
               recipientsSource: recipientInfo.source,
-              sentRecipients: emailRes.sentRecipients || [],
-              failedRecipients: emailRes.failedRecipients || [],
+              sentCount: emailRes.totalSent || 0,
+              failedCount: emailRes.failedRecipients?.length || 0,
               provider: emailRes.provider,
-              emailResult: emailRes,
+              emailMessageIds: emailRes.ids || (emailRes.id ? [emailRes.id] : []),
+              emailError: emailRes.success ? null : emailRes.error || "Pengiriman email gagal.",
             });
           }
+          else results.push({
+            id: opp.id,
+            optedInCount: recipientInfo.optedInCount,
+            bookmarkCount: recipientInfo.bookmarkCount,
+            eligibleCount: recipientInfo.eligibleCount,
+            emailNotice: recipientInfo.bookmarkCount === 0
+              ? "Belum ada mahasiswa yang menyimpan peluang H-2 ini."
+              : recipientInfo.optedInCount === 0
+                ? "Belum ada mahasiswa yang mengaktifkan email di database."
+                : recipientInfo.eligibleCount === 0
+                  ? "Pemegang bookmark peluang H-2 ini belum mengaktifkan email."
+                  : "Akun yang memenuhi syarat tidak memiliki alamat email autentikasi.",
+          });
         } catch (e) {
           console.warn("Gagal mengirim email pengingat:", e.message);
           results.push({ id: opp.id, emailError: e.message });
         }
-      }
+      } else results.push({ id: opp.id, emailNotice: "Layanan email belum dikonfigurasi." });
 
       // Berikan jeda 1 detik sebelum memproses program berikutnya agar koneksi SMTP tetap stabil
       await new Promise((r) => setTimeout(r, 1000));
@@ -204,10 +178,11 @@ export async function GET(request) {
 
     return NextResponse.json({
       success: true,
-      message: `Cron job H-2 berhasil diproses untuk tanggal ${dateStr}.`,
-      date: dateStr,
+      message: "Pengingat H-2, H-1, dan hari H selesai diproses.",
+      dates: [...targetDates.keys()],
       totalOpportunities: opportunitiesToNotify.length,
       totalPushSent: sentCount,
+      totalWebStored: webStoredCount,
       totalEmailSent: emailSentCount,
       results,
     });

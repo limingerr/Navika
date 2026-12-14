@@ -315,6 +315,98 @@ export async function fetchSavedOpportunityIds() {
 }
 
 /**
+ * Mengambil Daftar Peluang Beserta Status Progres Pendaftaran
+ */
+export async function fetchSavedOpportunitiesWithStatus() {
+  const supabase = getSupabase();
+  if (!supabase) return null;
+
+  try {
+    const { data: authData } = await supabase.auth.getUser();
+    if (!authData?.user) return null;
+
+    const { data, error } = await supabase
+      .from("saved_opportunities")
+      .select("opportunity_id, application_status, opportunity:opportunities(slug, id)")
+      .eq("user_id", authData.user.id);
+
+    if (error || !Array.isArray(data)) return null;
+
+    const statuses = {};
+    const ids = [];
+
+    for (const item of data) {
+      const opp = Array.isArray(item.opportunity) ? item.opportunity[0] : item.opportunity;
+      const key = opp?.slug || item.opportunity_id;
+      ids.push(key);
+      statuses[key] = item.application_status || "tertarik";
+    }
+
+    return { ids, statuses };
+  } catch (err) {
+    console.warn("Gagal mengambil data status bookmark:", err);
+    return null;
+  }
+}
+
+/**
+ * Memperbarui Status Progres Pendaftaran Peluang (Tracker)
+ */
+export async function updateApplicationStatusInDb(opportunitySlugOrId, newStatus) {
+  if (!opportunitySlugOrId) return { success: false, error: "ID peluang kosong." };
+
+  const cleanKey = String(opportunitySlugOrId).trim();
+  const isUuid = UUID_REGEX.test(cleanKey);
+  const supabase = getSupabase();
+
+  if (supabase) {
+    try {
+      const { data: authData } = await supabase.auth.getUser();
+      if (authData?.user) {
+        let query = supabase.from("opportunities").select("id, slug");
+        if (isUuid) {
+          query = query.eq("id", cleanKey);
+        } else {
+          query = query.eq("slug", cleanKey);
+        }
+        const { data: opp } = await query.maybeSingle();
+
+        if (opp) {
+          const { error } = await supabase
+            .from("saved_opportunities")
+            .update({
+              application_status: newStatus,
+              status_updated_at: new Date().toISOString(),
+            })
+            .eq("user_id", authData.user.id)
+            .eq("opportunity_id", opp.id);
+
+          return { success: !error };
+        }
+      }
+    } catch (err) {
+      console.warn("Gagal memperbarui status pendaftaran:", err);
+    }
+  }
+
+  // Fallback via server API
+  try {
+    const res = await fetch("/api/bookmarks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        opportunityId: cleanKey,
+        isSaved: true,
+        status: newStatus,
+      }),
+    });
+    return await res.json();
+  } catch {
+    return { success: false };
+  }
+}
+
+/**
  * Toggle Simpan / Hapus Bookmark di Database Supabase
  */
 export async function toggleBookmarkInDb(opportunitySlugOrId, isSaved) {

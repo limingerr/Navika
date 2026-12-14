@@ -18,20 +18,23 @@ export async function GET() {
 
     const { data: savedRows, error } = await supabase
       .from("saved_opportunities")
-      .select("opportunity_id, opportunity:opportunities(slug, id)")
+      .select("opportunity_id, application_status, opportunity:opportunities(slug, id)")
       .eq("user_id", authData.user.id);
 
     if (error || !savedRows) {
-      return NextResponse.json({ success: true, saved: [] });
+      return NextResponse.json({ success: true, saved: [], statuses: {} });
     }
 
-    const savedSlugs = savedRows.map(
-      (item) =>
+    const savedStatusMap = {};
+    const savedSlugs = savedRows.map((item) => {
+      const slug =
         (Array.isArray(item.opportunity) ? item.opportunity[0]?.slug : item.opportunity?.slug) ||
-        item.opportunity_id
-    );
+        item.opportunity_id;
+      savedStatusMap[slug] = item.application_status || "tertarik";
+      return slug;
+    });
 
-    return NextResponse.json({ success: true, saved: savedSlugs });
+    return NextResponse.json({ success: true, saved: savedSlugs, statuses: savedStatusMap });
   } catch (err) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }
@@ -40,7 +43,7 @@ export async function GET() {
 export async function POST(request) {
   try {
     const body = await request.json().catch(() => ({}));
-    const { opportunityId, isSaved } = body;
+    const { opportunityId, isSaved, status } = body;
 
     if (!opportunityId) {
       return NextResponse.json(
@@ -89,6 +92,25 @@ export async function POST(request) {
         },
         { status: 404 }
       );
+    }
+
+    // Jika ada update status pendaftaran spesifik
+    if (status) {
+      await admin
+        .from("saved_opportunities")
+        .update({
+          application_status: status,
+          status_updated_at: new Date().toISOString(),
+        })
+        .eq("user_id", user.id)
+        .eq("opportunity_id", opp.id);
+
+      return NextResponse.json({
+        success: true,
+        action: "status_updated",
+        opportunityId: cleanKey,
+        status,
+      });
     }
 
     if (isSaved) {

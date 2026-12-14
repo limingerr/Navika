@@ -1,4 +1,14 @@
-export function adminEmailForIdentifier(identifier) {
-  const clean = identifier?.trim().toLowerCase().replace(/[\u2010-\u2015\u2212]/g, "-");
-  return clean === "nav-adm-9921-z4" ? "admin@navika.id" : null;
+/**
+ * NAVIKA - Pemetaan Identitas Admin
+ * Tidak ada token atau email hardcoded.
+ * Seluruh verifikasi admin dilakukan melalui Supabase Auth + tabel user_roles.
+ */
+
+/**
+ * Mengembalikan null selalu — pemetaan token-ke-email sudah dihapus.
+ * Fungsi ini dipertahankan agar tidak merusak import yang ada,
+ * tetapi tidak lagi melakukan logika apapun.
+ */
+export function adminEmailForIdentifier(_identifier) {
+  return null;
 }

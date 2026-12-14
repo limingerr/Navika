@@ -6,24 +6,23 @@ import { generateAdminSessionToken } from "@/lib/supabase/admin-session";
 export async function POST(request) {
   try {
     const body = await request.json().catch(() => ({}));
-    const { identifier, password } = body;
+    const { email, password } = body;
 
-    if (!identifier || !password) {
+    if (!email || !password) {
       return NextResponse.json(
-        { success: false, error: "Token/email dan kata sandi wajib diisi." },
+        { success: false, error: "Email dan kata sandi wajib diisi." },
         { status: 400 }
       );
     }
 
-    const cleanId = identifier.trim().toLowerCase().replace(/[\u2010-\u2015\u2212]/g, "-");
-    const email = cleanId === "nav-adm-9921-z4" ? "admin@navika.id" : cleanId;
+    const cleanEmail = email.trim().toLowerCase();
 
-    // 1. Coba login melalui Server Supabase Client (agar session cookies otomatis terset)
+    // 1. Verifikasi kredensial via Supabase Auth (bcrypt + salt dikelola Supabase)
     let user = null;
     const serverSupabase = await createServerClient();
     if (serverSupabase) {
       const { data, error } = await serverSupabase.auth.signInWithPassword({
-        email,
+        email: cleanEmail,
         password: password.trim(),
       });
       if (!error && data?.user) {
@@ -31,17 +30,17 @@ export async function POST(request) {
       }
     }
 
-    // 2. Fallback melalui Admin Service Role Client jika server client belum mengembalikan user
+    // Fallback ke admin client jika server client tidak tersedia
     if (!user) {
       const adminSupabase = getSupabaseAdmin();
       if (adminSupabase) {
         const { data, error } = await adminSupabase.auth.signInWithPassword({
-          email,
+          email: cleanEmail,
           password: password.trim(),
         });
         if (error) {
           return NextResponse.json(
-            { success: false, error: "Email/token atau kata sandi pengelola tidak valid." },
+            { success: false, error: "Email atau kata sandi tidak valid." },
             { status: 401 }
           );
         }
@@ -51,33 +50,34 @@ export async function POST(request) {
 
     if (!user) {
       return NextResponse.json(
-        { success: false, error: "Email/token atau kata sandi pengelola tidak valid." },
+        { success: false, error: "Email atau kata sandi tidak valid." },
         { status: 401 }
       );
     }
 
-    // 3. Verifikasi peran pengelola di tabel user_roles
+    // 2. Verifikasi peran pengelola murni dari tabel user_roles di database
     const adminClient = getSupabaseAdmin();
-    let isPengelola = false;
-    if (adminClient) {
-      const { data: roleData } = await adminClient
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", user.id)
-        .maybeSingle();
-      if (roleData?.role === "pengelola") {
-        isPengelola = true;
-      }
+    if (!adminClient) {
+      return NextResponse.json(
+        { success: false, error: "Layanan tidak tersedia saat ini." },
+        { status: 503 }
+      );
     }
 
-    if (!isPengelola && user.email !== "admin@navika.id") {
+    const { data: roleData } = await adminClient
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (roleData?.role !== "pengelola") {
       return NextResponse.json(
         { success: false, error: "Akun ini tidak memiliki hak akses pengelola." },
         { status: 403 }
       );
     }
 
-    // 4. Generate token sesi admin terenkripsi HMAC SHA-256
+    // 3. Buat token sesi admin terenkripsi HMAC-SHA256
     const sessionToken = generateAdminSessionToken(user.id, user.email);
 
     const response = NextResponse.json({
@@ -89,19 +89,19 @@ export async function POST(request) {
       },
     });
 
-    // 5. Simpan ke HttpOnly secure cookie
+    // 4. Simpan ke HttpOnly cookie — tidak dapat diakses JavaScript browser
     response.cookies.set("navika_admin_session", sessionToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
-      maxAge: 60 * 60 * 24, // 24 jam
+      maxAge: 60 * 60 * 24,
     });
 
     return response;
   } catch (err) {
     return NextResponse.json(
-      { success: false, error: err.message || "Terjadi kesalahan saat memproses login." },
+      { success: false, error: "Terjadi kesalahan saat memproses login." },
       { status: 500 }
     );
   }

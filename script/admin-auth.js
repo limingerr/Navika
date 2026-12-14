@@ -1,26 +1,28 @@
 /**
- * NAVIKA - Otentikasi dan Validasi Hak Akses Pengelola (Admin)
- * Autentikasi kata sandi diverifikasi langsung oleh database Supabase Auth.
+ * NAVIKA - Validasi Hak Akses Pengelola (Admin)
+ * Otorisasi murni berbasis peran di tabel user_roles database.
+ * Tidak ada token, kata sandi, atau email hardcoded di sini.
  */
-
-export const SECRET_ADMIN_TOKEN = "NAV-ADM-9921-Z4";
-
-export const adminProfile = {
-  name: "Pengelola Navika",
-  email: "admin@navika.id",
-  university: "Pusat Pengelola Navika",
-  major: "Pengelola Konten & Katalog",
-  semester: "Admin",
-  gpa: "4.00",
-  interest: "Katalog Peluang & Pemeliharaan",
-  role: "admin",
-};
 
 /**
- * Memeriksa apakah identifier cocok dengan format atau nilai admin token/ID
+ * Memeriksa apakah string yang diberikan memiliki format email yang valid.
+ * Digunakan untuk membedakan input email dari input yang tidak valid.
  */
-export function isAdminIdentifier(identifier) {
+export function isValidEmail(identifier) {
   if (!identifier) return false;
-  const clean = identifier.trim().toLowerCase().replace(/[\u2010-\u2015\u2212]/g, "-");
-  return clean === "nav-adm-9921-z4" || clean === "admin@navika.id";
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier.trim());
 }
+
+/**
+ * Profil default yang ditampilkan saat admin berhasil masuk.
+ * Data aktual (nama, email) diambil dari sesi Supabase Auth, bukan dari sini.
+ */
+export const adminProfile = {
+  name: "Pengelola",
+  university: "NAVIKA Platform",
+  major: "Pengelola Konten & Katalog",
+  semester: "",
+  gpa: "",
+  interest: "",
+  role: "admin",
+};

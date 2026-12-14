@@ -1,6 +1,5 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useApp, useTr } from "@/src/components/app-provider";
 import { enableWebPush } from "@/src/services/onesignal-push";
@@ -9,45 +8,11 @@ import { AuthHero } from "@/src/components/auth/AuthHero";
 import { LoginForm } from "@/src/components/auth/LoginForm";
 import { RegisterForm } from "@/src/components/auth/RegisterForm";
 
+export { LandingScreen } from "@/src/components/landing-screen";
 export { AuthHero } from "@/src/components/auth/AuthHero";
 export { GoogleAuthLink } from "@/src/components/auth/GoogleAuthLink";
 export { LoginForm } from "@/src/components/auth/LoginForm";
 export { RegisterForm } from "@/src/components/auth/RegisterForm";
-
-export function LandingScreen() {
-  const tr = useTr();
-
-  return (
-    <main className="landing page-width">
-      <div className="landing-main">
-        <Brand />
-        <div className="landing-art">
-          <img
-            src="/asset/asset-ilustrasi-belajar.png"
-            alt={tr("Ilustrasi mahasiswa membaca buku", "Illustration of a student reading a book")}
-          />
-        </div>
-        <div className="landing-copy">
-          <h1>{tr("Temukan Peluang Impianmu di Sini", "Find Your Next Opportunity Here")}</h1>
-          <p>
-            {tr(
-              "Jelajahi beasiswa, magang, dan bootcamp yang cocok dengan minat serta jurusanmu.",
-              "Explore scholarships, internships, and bootcamps that suit your interests and major."
-            )}
-          </p>
-          <div className="landing-actions">
-            <Link className="primary-button" href="/daftar">
-              {tr("Daftar", "Sign Up")}
-            </Link>
-            <Link className="secondary-button" href="/masuk">
-              {tr("Masuk", "Sign In")}
-            </Link>
-          </div>
-        </div>
-      </div>
-    </main>
-  );
-}
 
 export function LoginScreen() {
   const tr = useTr();

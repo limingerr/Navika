@@ -175,7 +175,7 @@ export function AdminLayout({ children }) {
           </div>
         </header>
 
-        <main className="admin-content">{children}</main>
+        <main key={pathname} className="admin-content navika-page-enter">{children}</main>
       </div>
     </div>
   );

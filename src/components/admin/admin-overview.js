@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useApp } from "@/src/components/app-provider";
 import { isOpportunityVisibleForStudent, isOpportunityInGracePeriod, opportunities as staticOpportunities } from "@/src/data/opportunities";
 import { AdminIcon } from "./admin-icon";
+import { Reveal } from "@/src/components/layout/MotionPrimitives";
 
 export function AdminOverview() {
   const { opportunities = staticOpportunities, saved = [] } = useApp();
@@ -85,7 +86,7 @@ export function AdminOverview() {
       </div>
 
       {/* Recent Opportunities */}
-      <div className="admin-card">
+      <Reveal delay={90} className="admin-card">
         <div className="admin-card-header">
           <h2 className="admin-card-title">Peluang Terkini dalam Katalog</h2>
           <Link href="/admin/peluang" className="admin-btn admin-btn-secondary admin-btn-sm">
@@ -138,7 +139,7 @@ export function AdminOverview() {
             </tbody>
           </table>
         </div>
-      </div>
+      </Reveal>
     </div>
   );
 }

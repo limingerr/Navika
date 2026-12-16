@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useApp, useTr } from "@/src/components/app-provider";
 import { Icon } from "@/src/components/layout/Icon";
+import { Reveal } from "@/src/components/layout/MotionPrimitives";
 
 const academicFields = [
   { key: "university", label: "Universitas", icon: "univ-profile.svg" },
@@ -47,16 +48,16 @@ export function ProfileView() {
         </Link>
       </div>
 
-      <section className="profile-hero">
+      <Reveal as="section" delay={40} className="profile-hero">
         <div className="profile-avatar">{initials}</div>
         <h2>{displayName}</h2>
         <p>{profile.email}</p>
         <span>{tr("Akun Mahasiswa", "Student Account")}</span>
-      </section>
+      </Reveal>
 
       <h2 className="subheading">{tr("Informasi Akademik", "Academic Information")}</h2>
 
-      <div className="academic-list">
+      <Reveal delay={90} className="academic-list">
         {academicFields.map((field) => (
           <div className="academic-item" key={field.key}>
             <div className="academic-icon">
@@ -75,7 +76,7 @@ export function ProfileView() {
             </div>
           </div>
         ))}
-      </div>
+      </Reveal>
 
       <Link href="/profil/edit" className="primary-button edit-profile-link">
         {tr("Edit Profil", "Edit Profile")}

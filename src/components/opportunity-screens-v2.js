@@ -10,6 +10,7 @@ import { evaluateMatch } from "@/src/lib/match";
 import { MatchCard } from "@/src/components/opportunity/MatchCard";
 import { TrackerCard, ConfirmDeleteModal } from "@/src/components/opportunity/TrackerCard";
 import { CategoryTabs } from "@/src/components/opportunity/CategoryTabs";
+import { Reveal } from "@/src/components/layout/MotionPrimitives";
 import { OpportunityDetailHero } from "@/src/components/opportunity/OpportunityDetailHero";
 import { OpportunityRequirements } from "@/src/components/opportunity/OpportunityRequirements";
 import { StickyApplyCTA } from "@/src/components/opportunity/StickyApplyCTA";
@@ -296,6 +297,7 @@ export function DashboardScreen() {
       <DemoNote />
       {reminders.length > 0 && <Link className="dashboard-reminder" href="/pengaturan/notifikasi">◷ {tr("Ada deadline tersimpan dalam 3 hari", "A saved deadline is within 3 days")} <span aria-hidden="true">›</span></Link>}
 
+      <Reveal delay={40}>
         <CalendarStrip
           selected={selected}
           onSelectDate={setSelected}
@@ -303,8 +305,9 @@ export function DashboardScreen() {
           onShiftMonth={shiftMonth}
           onGoToToday={goToToday}
         />
+      </Reveal>
 
-      <section className="rekomendasi section-space" aria-labelledby="judul-rekomendasi">
+      <Reveal as="section" delay={90} className="rekomendasi section-space" aria-labelledby="judul-rekomendasi">
         <div className="judul-bagian section-heading">
           <h2 id="judul-rekomendasi">
             {profile.major ? `${tr("Rekomendasi untuk", "Recommended for")} ${profile.major}` : tr("Rekomendasi untuk kamu", "Featured Opportunities")}
@@ -317,7 +320,7 @@ export function DashboardScreen() {
           </Link>
         </div>
         <OpportunityList items={recommendedList} />
-      </section>
+      </Reveal>
     </main>
   </AppShell>;
 }
@@ -328,6 +331,14 @@ export function CatalogScreen() {
     const [category, setCategory] = useState("Semua");
     const [field, setField] = useState("Semua bidang");
     const [showFilters, setShowFilters] = useState(false);
+
+    useEffect(() => {
+        if (typeof window === "undefined") return;
+        const param = new URLSearchParams(window.location.search).get("kategori");
+        if (param && categories.includes(param)) {
+            setCategory(param);
+        }
+    }, []);
     const fields = ["Semua bidang", ...Array.from(new Set(opportunities.map((item) => item.field)))];
     const filtered = useMemo(() => {
         const list = opportunities
@@ -439,9 +450,11 @@ export function DetailScreen({ id }) {
                     </header>
 
                     {/* Evaluasi Kecocokan (Match Engine) */}
-                    <MatchCard opportunity={item} profile={profile} locale={locale} />
+                    <Reveal delay={60}>
+                        <MatchCard opportunity={item} profile={profile} locale={locale} />
+                    </Reveal>
 
-                    <section className="detail-body">
+                    <Reveal as="section" delay={110} className="detail-body">
                         <h2>{tr("DESKRIPSI", "DESCRIPTION")}</h2>
                         <p>{locale === "en" ? item.summaryEn : item.summary}</p>
                         {item.referenceOnly && (
@@ -460,7 +473,7 @@ export function DetailScreen({ id }) {
                             </>
                         )}
                         <p className="form-hint">{item.requirements.length > 0 ? tr("Syarat dan tanggal ini adalah contoh. Periksa informasi terkini pada situs penyelenggara.", "These requirements and dates are examples. Check current information on the provider's site.") : tr("Tanggal ini hanya contoh. Periksa jadwal terbaru pada situs penyelenggara.", "This date is only an example. Check the latest schedule on the provider's site.")}</p>
-                    </section>
+                    </Reveal>
 
                     <div className="detail-sticky-cta">
                         <a className="primary-button official-link" href={item.sourceUrl} target="_blank" rel="noopener noreferrer">
@@ -597,19 +610,25 @@ export function CalendarScreen() {
                 <DemoNote />
 
                 {/* Grid kalender bulanan modular */}
-                <CalendarGrid
-                    selected={selected}
-                    onSelectDate={selectDate}
-                    viewMonth={viewMonth}
-                    onShiftMonth={shiftMonth}
-                    onGoToToday={goToToday}
-                />
+                <Reveal delay={40}>
+                    <CalendarGrid
+                        selected={selected}
+                        onSelectDate={selectDate}
+                        viewMonth={viewMonth}
+                        onShiftMonth={shiftMonth}
+                        onGoToToday={goToToday}
+                    />
+                </Reveal>
 
                 {/* Chip filter kategori */}
-                <CalendarChips />
+                <Reveal delay={80}>
+                    <CalendarChips />
+                </Reveal>
 
                 {/* Agenda tanggal terpilih modular */}
-                <AgendaList selected={selected} mode="cards" />
+                <Reveal delay={120}>
+                    <AgendaList selected={selected} mode="cards" />
+                </Reveal>
             </main>
         </AppShell>
     );

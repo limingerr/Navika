@@ -1,7 +1,12 @@
 "use client";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useTr } from "@/src/components/app-provider";
+import { useApp, useTr } from "@/src/components/app-provider";
 import { Brand } from "@/src/components/layout/Brand";
+import { Reveal, ScrollProgressBar, useScrolled } from "@/src/components/layout/MotionPrimitives";
+import { categories, categoryLabel, opportunities as staticOpportunities } from "@/src/data/opportunities";
+import { evaluateMatch } from "@/src/lib/match";
+import { resolveTheme } from "@/src/lib/i18n";
 
 const featureItems = [
   {
@@ -34,51 +39,135 @@ const featureItems = [
   },
 ];
 
-const matchRows = [
+const matchProfiles = [
   {
-    label: "Jurusanmu",
-    labelEn: "Your major",
-    status: "Sesuai",
-    statusEn: "Matches",
+    id: "informatika",
+    label: "Informatika · Sem 5 · IPK 3,60",
+    labelEn: "Informatics · Sem 5 · GPA 3.60",
+    profile: { major: "Informatika", semester: 5, gpa: "3.60", interest: "Software Engineering" },
   },
   {
-    label: "Semestermu",
-    labelEn: "Your semester",
-    status: "Dalam rentang",
-    statusEn: "In range",
+    id: "manajemen",
+    label: "Manajemen · Sem 3 · IPK 3,10",
+    labelEn: "Management · Sem 3 · GPA 3.10",
+    profile: { major: "Manajemen", semester: 3, gpa: "3.10", interest: "Bisnis" },
   },
   {
-    label: "IPK-mu",
-    labelEn: "Your GPA",
-    status: "Memenuhi",
-    statusEn: "Meets minimum",
+    id: "kosong",
+    label: "Profil belum diisi",
+    labelEn: "Empty profile",
+    profile: { major: "", semester: "", gpa: "", interest: "" },
   },
 ];
 
 export function LandingScreen() {
+  const { locale, theme, setTheme, opportunities = staticOpportunities } = useApp();
   const tr = useTr();
   const year = new Date().getFullYear();
+  const scrolled = useScrolled(20);
+  const resolvedTheme = resolveTheme(theme);
+
+  const catalogCategories = useMemo(
+    () => categories.filter((c) => c !== "Semua"),
+    []
+  );
+  const [activeCategory, setActiveCategory] = useState("Beasiswa");
+  const [activeProfileId, setActiveProfileId] = useState("informatika");
+  const [activeOppIndex, setActiveOppIndex] = useState(0);
+
+  const activeCategoryItems = useMemo(
+    () =>
+      opportunities
+        .filter((item) => item.category === activeCategory)
+        .slice(0, 3),
+    [opportunities, activeCategory]
+  );
+
+  const sampleOpportunities = useMemo(() => {
+    const picked = [
+      opportunities.find((o) => o.id === "djarum"),
+      opportunities.find((o) => o.id === "bangkit-academy"),
+      opportunities.find((o) => o.id === "vinix7"),
+    ].filter(Boolean);
+    return picked.length ? picked : opportunities.slice(0, 3);
+  }, [opportunities]);
+
+  const activePreset =
+    matchProfiles.find((p) => p.id === activeProfileId) || matchProfiles[0];
+  const activeOpp =
+    sampleOpportunities[activeOppIndex] || sampleOpportunities[0];
+  const evaluation = useMemo(
+    () => evaluateMatch(activeOpp, activePreset.profile, locale),
+    [activeOpp, activePreset, locale]
+  );
+
+  const statusBadgeText = {
+    sesuai_profil: tr("Sesuai profil", "Matches profile"),
+    tidak_sesuai: tr("Perlu cek syarat", "Check requirements"),
+    belum_dapat_dinilai: tr("Profil belum lengkap", "Incomplete profile"),
+    tanpa_syarat_terstruktur: tr("Terbuka untuk semua", "Open for all"),
+  }[evaluation.overallStatus];
+
+  const dimStatusLabel = (status) => {
+    if (status === "sesuai") return tr("Sesuai", "Matches");
+    if (status === "tidak_sesuai") return tr("Belum sesuai", "Mismatch");
+    if (status === "belum_diketahui") return tr("Belum diisi", "Missing");
+    return tr("Terbuka", "Open");
+  };
+
+  const toggleThemeMode = () => {
+    setTheme(resolvedTheme === "dark" ? "light" : "dark");
+  };
 
   return (
     <main className="landing-page" id="konten">
-      <header className="landing-header page-width">
-        <Brand />
-        <nav className="landing-nav" aria-label={tr("Navigasi halaman", "Page navigation")}>
-          <a href="#fitur">{tr("Fitur", "Features")}</a>
-          <a href="#cara-kerja">{tr("Cara kerja", "How it works")}</a>
-        </nav>
-        <div className="landing-header-actions">
-          <Link className="landing-login" href="/masuk">
-            {tr("Masuk", "Sign In")}
-          </Link>
-          <Link className="landing-header-cta" href="/daftar">
-            {tr("Daftar", "Sign Up")}
-          </Link>
+      <ScrollProgressBar label={tr("Progres gulir halaman", "Page scroll progress")} />
+
+      <header className={`landing-header ${scrolled ? "is-scrolled" : ""}`}>
+        <div className="page-width landing-header-inner">
+          <Brand />
+          <nav className="landing-nav" aria-label={tr("Navigasi halaman", "Page navigation")}>
+            <a href="#kategori">{tr("Kategori", "Categories")}</a>
+            <a href="#fitur">{tr("Alur fitur", "Features")}</a>
+            <a href="#cara-kerja">{tr("Cara kerja Match", "How Match works")}</a>
+          </nav>
+          <div className="landing-header-actions">
+            <button
+              type="button"
+              className="landing-theme-toggle"
+              onClick={toggleThemeMode}
+              aria-label={
+                resolvedTheme === "dark"
+                  ? tr("Ganti ke mode terang", "Switch to light mode")
+                  : tr("Ganti ke mode gelap", "Switch to dark mode")
+              }
+            >
+              {resolvedTheme === "dark" ? (
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2m-7.07-15.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-15.07 7.07 1.41-1.41m11.32-11.32 1.41-1.41" />
+                </svg>
+              ) : (
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                </svg>
+              )}
+              <span className="landing-theme-label">
+                {resolvedTheme === "dark" ? tr("Terang", "Light") : tr("Gelap", "Dark")}
+              </span>
+            </button>
+            <Link className="landing-login" href="/masuk">
+              {tr("Masuk", "Sign In")}
+            </Link>
+            <Link className="landing-header-cta" href="/daftar">
+              {tr("Daftar", "Sign Up")}
+            </Link>
+          </div>
         </div>
       </header>
 
       <section className="landing-hero page-width" aria-labelledby="landing-title">
-        <div className="landing-hero-copy">
+        <div className="landing-hero-copy landing-enter-copy">
           <p className="landing-kicker">
             {tr(
               "Untuk beasiswa, magang, bootcamp, dan kompetisi",
@@ -99,41 +188,103 @@ export function LandingScreen() {
           </p>
           <div className="landing-actions">
             <Link className="landing-primary" href="/daftar">
-              {tr("Daftar gratis", "Sign Up Free")}
+              {tr("Buat akun gratis", "Create free account")}
             </Link>
-            <Link className="landing-secondary" href="/masuk">
-              {tr("Masuk", "Sign In")}
+            <Link className="landing-secondary" href="/peluang">
+              {tr("Lihat katalog peluang", "Browse catalog")}
             </Link>
           </div>
           <p className="landing-hero-note">
             {tr(
-              "Gratis untuk mahasiswa. Profil bisa diubah kapan saja.",
-              "Free for students. Update your profile whenever you need."
+              `Tersedia ${opportunities.length} peluang terkurasi dalam ${catalogCategories.length} kategori. Pendaftaran tetap di situs resmi penyelenggara.`,
+              `Includes ${opportunities.length} curated opportunities across ${catalogCategories.length} categories. Applications happen on official organizer sites.`
             )}
           </p>
         </div>
 
-        <div className="landing-hero-visual">
+        <div className="landing-hero-visual landing-enter-visual">
           <div className="landing-art">
             <img
               src="/asset/asset-ilustrasi-belajar.png"
+              width={700}
+              height={800}
+              fetchPriority="high"
               alt={tr(
-                "Ilustrasi mahasiswa membaca buku",
-                "Illustration of a student reading a book"
+                "Ilustrasi mahasiswa membaca buku di kursi sambil mencari peluang",
+                "Illustration of a student reading while exploring opportunities"
               )}
             />
           </div>
           <div className="landing-art-note">
-            <span>{tr("Match engine", "Match engine")}</span>
-            <strong>{tr("Jurusan, semester, IPK", "Major, semester, GPA")}</strong>
+            <span>{tr("Match Engine deterministik", "Deterministic Match Engine")}</span>
+            <strong>{tr("Menilai jurusan, semester, dan IPK", "Evaluates major, semester, and GPA")}</strong>
+          </div>
+        </div>
+      </section>
+
+      <section className="landing-catalog" id="kategori" aria-labelledby="kategori-title">
+        <div className="page-width">
+          <Reveal className="landing-catalog-head">
+            <div>
+              <p className="landing-section-label">{tr("Katalog terkurasi", "Curated catalog")}</p>
+              <h2 id="kategori-title">
+                {tr(
+                  `${opportunities.length} peluang di ${catalogCategories.length} kategori aktif.`,
+                  `${opportunities.length} opportunities across ${catalogCategories.length} active categories.`
+                )}
+              </h2>
+            </div>
+            <Link className="landing-text-link" href={`/peluang?kategori=${encodeURIComponent(activeCategory)}`}>
+              {tr(`Buka kategori ${categoryLabel(activeCategory, locale)}`, `Open ${categoryLabel(activeCategory, locale)} catalog`)}
+            </Link>
+          </Reveal>
+
+          <Reveal delay={80}>
+            <div className="landing-category-tabs" role="tablist" aria-label={tr("Pilih kategori peluang", "Choose opportunity category")}>
+              {catalogCategories.map((cat) => {
+                const count = opportunities.filter((item) => item.category === cat).length;
+                const active = cat === activeCategory;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    className={`landing-cat-tab ${active ? "is-active" : ""}`}
+                    onClick={() => setActiveCategory(cat)}
+                  >
+                    <span>{categoryLabel(cat, locale)}</span>
+                    <span className="landing-cat-count">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </Reveal>
+
+          <div className="landing-preview-grid" aria-live="polite">
+            {activeCategoryItems.map((item, idx) => (
+              <Reveal key={item.id} delay={idx * 55}>
+                <article className="landing-preview-card">
+                  <div className="landing-preview-meta">
+                    <span className="landing-preview-org">{item.organization}</span>
+                    <span className="landing-preview-field">{item.field}</span>
+                  </div>
+                  <h3>{item.title}</h3>
+                  <p>{locale === "en" ? item.summaryEn : item.summary}</p>
+                  <Link className="landing-preview-link" href={`/peluang/${item.id}`}>
+                    {tr("Periksa syarat & detail", "Check requirements & details")}
+                  </Link>
+                </article>
+              </Reveal>
+            ))}
           </div>
         </div>
       </section>
 
       <section className="landing-features" id="fitur" aria-labelledby="fitur-title">
         <div className="page-width landing-features-layout">
-          <div className="landing-section-intro">
-            <p className="landing-section-label">{tr("Fitur", "Features")}</p>
+          <Reveal className="landing-section-intro">
+            <p className="landing-section-label">{tr("Alur produk", "Product flow")}</p>
             <h2 id="fitur-title">
               {tr(
                 "Dari mencari sampai menindaklanjuti.",
@@ -146,11 +297,11 @@ export function LandingScreen() {
                 "NAVIKA follows how you decide, instead of adding another pile of links."
               )}
             </p>
-          </div>
+          </Reveal>
 
           <ol className="landing-feature-list">
-            {featureItems.map((item) => (
-              <li key={item.number}>
+            {featureItems.map((item, idx) => (
+              <Reveal as="li" key={item.number} delay={idx * 60}>
                 <span className="landing-feature-number" aria-hidden="true">
                   {item.number}
                 </span>
@@ -158,14 +309,14 @@ export function LandingScreen() {
                   <h3>{tr(item.title, item.titleEn)}</h3>
                   <p>{tr(item.body, item.bodyEn)}</p>
                 </div>
-              </li>
+              </Reveal>
             ))}
           </ol>
         </div>
       </section>
 
       <section className="landing-match page-width" id="cara-kerja" aria-labelledby="match-title">
-        <div className="landing-match-copy">
+        <Reveal className="landing-match-copy">
           <p className="landing-section-label">{tr("Cara kerja Match", "How Match works")}</p>
           <h2 id="match-title">
             {tr(
@@ -175,8 +326,8 @@ export function LandingScreen() {
           </h2>
           <p>
             {tr(
-              "Match di NAVIKA bekerja dengan aturan yang sama untuk semua peluang. Tidak ada skor yang datang dari tebakan.",
-              "Match in NAVIKA applies the same rules to every opportunity. No score comes from guesswork."
+              "Match di NAVIKA memakai aturan deterministik yang sama untuk semua peluang. Coba ubah profil simulasi di sebelah kanan untuk melihat hasilnya secara langsung.",
+              "Match in NAVIKA applies the same deterministic rules to every opportunity. Switch the sample profile beside this to see live results."
             )}
           </p>
           <ul className="landing-match-points">
@@ -211,28 +362,79 @@ export function LandingScreen() {
           <Link className="landing-text-link" href="/peluang">
             {tr("Buka katalog peluang", "Open the opportunity catalog")}
           </Link>
-        </div>
+        </Reveal>
 
-        <aside className="landing-match-demo" aria-labelledby="match-demo-title">
+        <Reveal delay={90} className="landing-match-demo" as="aside" aria-labelledby="match-demo-title">
           <div className="landing-demo-head">
             <div>
-              <p className="landing-demo-label">{tr("Ilustrasi", "Illustration")}</p>
-              <h3 id="match-demo-title">{tr("Contoh evaluasi", "Sample evaluation")}</h3>
+              <p className="landing-demo-label">{tr("Simulasi langsung", "Live simulation")}</p>
+              <h3 id="match-demo-title">{activeOpp?.title || tr("Contoh evaluasi", "Sample evaluation")}</h3>
             </div>
-            <span className="landing-demo-tag">{tr("Tanpa AI", "No AI")}</span>
+            <span className={`landing-demo-tag status-${evaluation.overallStatus}`}>
+              {statusBadgeText}
+            </span>
           </div>
 
-          <dl className="landing-demo-rows">
-            {matchRows.map((row) => (
-              <div key={row.labelEn}>
-                <dt>{tr(row.label, row.labelEn)}</dt>
-                <dd>
+          <div className="landing-demo-controls">
+            <div className="landing-demo-group">
+              <span className="landing-control-title">{tr("Profil mahasiswa:", "Student profile:")}</span>
+              <div className="landing-pill-row" role="group" aria-label={tr("Pilih profil simulasi", "Select sample profile")}>
+                {matchProfiles.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className={`landing-preset-btn ${activeProfileId === preset.id ? "is-active" : ""}`}
+                    onClick={() => setActiveProfileId(preset.id)}
+                    aria-pressed={activeProfileId === preset.id}
+                  >
+                    {tr(preset.label, preset.labelEn)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="landing-demo-group">
+              <span className="landing-control-title">{tr("Program yang diuji:", "Opportunity tested:")}</span>
+              <div className="landing-pill-row" role="group" aria-label={tr("Pilih program simulasi", "Select sample opportunity")}>
+                {sampleOpportunities.map((opp, idx) => (
+                  <button
+                    key={opp.id}
+                    type="button"
+                    className={`landing-preset-btn ${activeOppIndex === idx ? "is-active" : ""}`}
+                    onClick={() => setActiveOppIndex(idx)}
+                    aria-pressed={activeOppIndex === idx}
+                  >
+                    {opp.title}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <dl className="landing-demo-rows" aria-live="polite">
+            {[evaluation.dimensions.major, evaluation.dimensions.semester, evaluation.dimensions.gpa].map((dim) => (
+              <div key={dim.label}>
+                <dt>
+                  <strong>{dim.label}</strong>
+                  <small>{dim.reason}</small>
+                </dt>
+                <dd className={`dim-state-${dim.status}`}>
                   <span className="landing-demo-check" aria-hidden="true">
-                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="m3.2 8.4 3 3 6.6-7" />
-                    </svg>
+                    {dim.status === "tidak_sesuai" ? (
+                      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                        <path d="m4 4 8 8M12 4l-8 8" />
+                      </svg>
+                    ) : dim.status === "belum_diketahui" ? (
+                      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                        <path d="M8 5v3.5M8 11.2h.01" />
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="m3.2 8.4 3 3 6.6-7" />
+                      </svg>
+                    )}
                   </span>
-                  {tr(row.status, row.statusEn)}
+                  {dimStatusLabel(dim.status)}
                 </dd>
               </div>
             ))}
@@ -240,15 +442,15 @@ export function LandingScreen() {
 
           <p className="landing-demo-note">
             {tr(
-              "Setiap status mengikuti syarat yang tercantum di halaman peluang.",
-              "Each status follows the requirements listed on the opportunity page."
+              "Dievaluasi langsung oleh fungsi evaluateMatch() sesuai aturan syarat di katalog NAVIKA.",
+              "Evaluated live by evaluateMatch() using the requirements listed in the NAVIKA catalog."
             )}
           </p>
-        </aside>
+        </Reveal>
       </section>
 
       <section className="landing-final" aria-labelledby="landing-final-title">
-        <div className="page-width landing-final-layout">
+        <Reveal className="page-width landing-final-layout">
           <div>
             <h2 id="landing-final-title">
               {tr(
@@ -271,7 +473,7 @@ export function LandingScreen() {
               {tr("Sudah punya akun? Masuk", "Already have an account? Sign in")}
             </Link>
           </div>
-        </div>
+        </Reveal>
       </section>
 
       <footer className="landing-footer">

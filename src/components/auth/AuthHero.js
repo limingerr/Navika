@@ -16,7 +16,7 @@ export function AuthHero({ kind }) {
 
   return (
     <div className="auth-hero">
-      <img src={imageSrc} alt={altText} />
+      <img src={imageSrc} alt={altText} width={460} height={360} fetchPriority="high" />
     </div>
   );
 }

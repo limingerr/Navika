@@ -18,7 +18,7 @@ export function LoginScreen() {
   const tr = useTr();
 
   return (
-    <main className="auth-page page-width">
+    <main className="auth-page page-width navika-page-enter">
       <Brand />
       <div className="auth-layout">
         <div>
@@ -45,7 +45,7 @@ export function RegisterScreen() {
   const tr = useTr();
 
   return (
-    <main className="auth-page page-width">
+    <main className="auth-page page-width navika-page-enter">
       <Brand />
       <div className="auth-layout">
         <div>
@@ -115,7 +115,7 @@ export function VerificationScreen() {
   };
 
   return (
-    <main className="verif-page page-width">
+    <main className="verif-page page-width navika-page-enter">
       <Brand />
       <div className="verif-card">
         <div className="verif-icon-wrap" aria-hidden="true">
